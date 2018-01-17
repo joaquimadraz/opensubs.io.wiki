@@ -1,6 +1,5 @@
-Deploying an Elixir/Phoenix app to AWS ECS
 I’ve been working on Subs for a couple of months and last week I managed to finally setup the production environment where it’s going to run.
-Subs is on Github if you want to check out. I’ll be using it as a base for this tutorial.
+Subs is on[Github](https://github.com/joaquimadraz/subs) if you want to check out. I’ll be using it as a base for this tutorial.
 
 By the end of this post you will be able to:
 
