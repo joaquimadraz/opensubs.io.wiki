@@ -4,7 +4,7 @@ Subs is on Github if you want to check out. I’ll be using it as a base for thi
 
 By the end of this post you will be able to:
 
-1. :white_check_mark: Make releases with Distillery 
+1. :white_check_mark: Building releases with Distillery
 2. :pencil: -Use Docker to create a runtime container for you release-
 3. :pencil: -Push the container to AWS ECS cluster-
 
