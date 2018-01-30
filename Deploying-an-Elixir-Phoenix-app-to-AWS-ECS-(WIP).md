@@ -187,7 +187,7 @@ ____
 
 ## Use Docker to create the release image
 
-One of the goals of the motivations of me building OpenSubs was for me to be able to get in touch with technologies that I’m not comfortable with and Docker was on the list.
+One of the motivations of me building OpenSubs was for me to be able to get in touch with technologies that I’m not comfortable with and Docker was on the list.
 On my first setup I ended up with a script that was building the release and a simple Dockerfile that was coping the release files inside the container which would run the app. 
 It was working but everything felt clunky after reading Clutivate’s article on [Building and configuring a Phoenix app with Umbrella for releasing with Docker](http://www.cultivatehq.com/posts/elixir-distillery-umbrella-docker/).
 What they suggest is to have both build and release on the same Dockerfile which I didn’t even know it was possible. You can read more about Docker multi-stage builds here [Use multi-stage builds | Docker Documentation](https://docs.docker.com/engine/userguide/eng-image/multistage-build/#use-multi-stage-builds).
