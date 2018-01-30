@@ -4,7 +4,7 @@ Subs is on [Github](https://github.com/joaquimadraz/subs) if you want to check o
 By the end of this post you will be able to:
 
 1. :white_check_mark: Building releases with Distillery
-2. :pencil: -Use Docker to create a runtime container for you release-
+2. :white_check_mark: Use Docker to create the release image
 3. :pencil: -Push the container to AWS ECS cluster-
 
 ## What you need
@@ -183,4 +183,91 @@ Running migrations...
 00:00:00.000 [info] Already up
 00:00:00.000 [info] Running SubsWeb.Endpoint with Cowboy using http://:::4001
 ```
+____
+
+## Use Docker to create the release image
+
+One of the goals of the motivations of me building OpenSubs was for me to be able to get in touch with technologies that I’m not comfortable with and Docker was on the list.
+On my first setup I ended up with a script that was building the release and a simple Dockerfile that was coping the release files inside the container which would run the app. 
+It was working but everything felt clunky after reading Clutivate’s article on [Building and configuring a Phoenix app with Umbrella for releasing with Docker](http://www.cultivatehq.com/posts/elixir-distillery-umbrella-docker/).
+What they suggest is to have both build and release on the same Dockerfile which I didn’t even know it was possible. You can read more about Docker multi-stage builds here [Use multi-stage builds | Docker Documentation](https://docs.docker.com/engine/userguide/eng-image/multistage-build/#use-multi-stage-builds).
+
+This is great because now we have a portable solution to release our project. The only thing we need to have is Docker available on the build environment. 
+
+After following their section on *Containerize with Docker*, here’s the `Dockerfile` I ended up with:
+
+```
+# Alias this container as builder:
+FROM bitwalker/alpine-elixir-phoenix as builder
+
+ARG PHOENIX_SECRET_KEY_BASE
+ARG SESSION_COOKIE_NAME
+ARG SESSION_COOKIE_SIGNING_SALT
+ARG SESSION_COOKIE_ENCRYPTION_SALT
+ARG DATABASE_URL
+
+ENV MIX_ENV=prod \
+    PHOENIX_SECRET_KEY_BASE=$PHOENIX_SECRET_KEY_BASE \
+    SESSION_COOKIE_NAME=$SESSION_COOKIE_NAME \
+    SESSION_COOKIE_SIGNING_SALT=$SESSION_COOKIE_SIGNING_SALT \
+    SESSION_COOKIE_ENCRYPTION_SALT=$SESSION_COOKIE_ENCRYPTION_SALT \
+    DATABASE_URL=$DATABASE_URL
+
+WORKDIR /subs
+
+# Umbrella
+COPY mix.exs mix.lock ./
+COPY config config
+
+# Apps
+COPY apps apps
+RUN mix do deps.get, deps.compile
+
+WORKDIR /subs
+COPY rel rel
+
+RUN mix release --env=prod --verbose
+
+### Release
+
+FROM alpine:3.6
+
+# We need bash and openssl for Phoenix
+RUN apk upgrade --no-cache && \
+    apk add --no-cache bash openssl
+
+ENV MIX_ENV=prod \
+    SHELL=/bin/bash
+
+WORKDIR /subs
+
+COPY --from=builder /subs/_build/prod/rel/subs/releases/0.0.1/subs.tar.gz .
+
+RUN tar zxf subs.tar.gz && rm subs.tar.gz
+
+CMD ["/subs/bin/subs", "foreground"]
+```
+
+To make the secrets available on the environment when building the release, I’m using a mix of `ARG` and `ENV` .
+`ARG` is used to pass built time variables in order to use them on the Docker on the build phase but since we need them on the environment , we can set an `ENV` var pointing to the respective `ARG` var. You can read more about it here: https://vsupalov.com/docker-arg-env-variable-guide/#arg-and-env-availability.
+
+When building the our release, we use `--build-arg` option to provide the secrets:
+
+```
+docker build -t subs:latest \
+  --build-arg ERLANG_COOKIE=super_secret_erlang_cookie
+	--build-arg PHOENIX_SECRET_KEY_BASE=super_secret_phoenix_key_base \
+	--build-arg SESSION_COOKIE_NAME=session_cookie_name \
+	--build-arg SESSION_COOKIE_SIGNING_SALT=super_secret_cookie_signing_salt \
+	--build-arg SESSION_COOKIE_ENCRYPTION_SALT=super_secret_cookie_encryption_salt \
+	--build-arg DATABASE_URL=postgresql://postgres:postgres@localhost/subs_prod \
+	.
+```
+
+To make sure we are still on track, let’s try running the app:
+```
+docker run --rm -it -p 4002:4002 -e PORT=4002 subs:latest
+```
+
+Hats of to Cultivate for the timing. Learned some cool stuff!
 
